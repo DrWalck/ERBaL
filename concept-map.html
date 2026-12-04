@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title> Course Mind Map </title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    svg { width: 100vw; height: 100vh; background: #fffef1; }
+    .link { stroke: #aaa; stroke-width: 2px; }
+    .highlighted-link { stroke: #81e7df; stroke-width: 4px; }
+    .search-highlight-node circle, .search-highlight-node rect { stroke: red; stroke-width: 4px; }
+    .node text { pointer-events: none; font-size: 12px; text-anchor: middle; }
+    .highlighted-node circle, .highlighted-node rect { stroke: #81e7df; stroke-width: 4px; }
+    #searchContainer {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: white;
+      padding: 10px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <div id = "searchContainer">
+    <input type = "text", id = "searchBox", placeholder = "Search node...", style = "padding: 5px; width: 200px;">
+    <button onclick = "searchNode()", style = "padding: 5px;"> Search </button>
+    <button onclick = "nextMatch()", id = "nextButton", style = "padding: 5px;", disabled> Next </button>
+    <div id = "searchMessage", style = "margin-top: 5px; font-size: 12px; color: red;"> </div>
+  </div>
+  <script>
+    const rawNodes = {
+      // Course Nodes
+      "2": { name: "PS 150\nPhysics 1", color: "#c5c5c5", shape: "circle" },
+      "3": { name: "ES 204\nDynamics", color: "#c5c5c5", shape: "circle" },
+
+      // Nodes Immediate Course 2
+      "4": { name: "Newton's Laws", color: "#81b1e7" },
+      "5": { name: "Work & Kinetic Energy", color: "#81b1e7" },
+      "6": { name: "Rotational Dynamics", color: "#81b1e7" },
+      "7": { name: "Conservative Forces", color: "#81b1e7" },
+      "8": { name: "Impulse & Linear Momentum", color: "#81b1e7" },
+      "9": { name: "Equilibrium", color: "#81b1e7" },
+      "10": { name: "Gravitation", color: "#81b1e7" },
+      "11": { name: "Units & Vectors", color: "#81b1e7", tooltip: "GAP: PS 150 only uses unit vector notation in cartesian coordinates.", stroke: "#ed66aa", strokeWidth: 4 },
+      "12": { name: "Rigid Body Pure Rotational\nMotion about a Fixed Axis", color: "#81b1e7" },
+      "13": { name: "1-D Kinematics", color: "#81b1e7" },
+      "14": { name: "2-D & 3-D Kinematics", color: "#81b1e7" },
+
+      // Nodes Secondary and Beyond Course 2
+      "15": { name: "Inclined Planes", color: "#adc9e9" },
+      "16": { name: "Kinetic & Static Friction", color: "#adc9e9" },
+      "17": { name: "Centripetal Forces", color: "#adc9e9" },
+      "18": { name: "Inertial Reference Frames", color: "#adc9e9" },
+      "19": { name: "Free Body Diagrams", color: "#adc9e9", tooltip: "GAP: In 150, force vectors are placed with their tails at the center of mass. In ES 204, the tip of the force vector marks the point of application—it may not be at the COM.", stroke: "#ed66aa", strokeWidth: 4 },
+      "20": { name: "Newton's 1st Law", color: "#adc9e9" },
+      "21": { name: "Newton's 2nd Law", color: "#adc9e9" },
+      "22": { name: "Newton's 3rd Law", color: "#adc9e9" },
+      "23": { name: "Variable Force Work", color: "#adc9e9" },
+      "24": { name: "Constant Force Work", color: "#adc9e9" },
+      "25": { name: "Kinetic Energy", color: "#adc9e9" },
+      "26": { name: "Work-Energy Theorem", color: "#adc9e9" },
+      "27": { name: "Torque", color: "#adc9e9" },
+      "28": { name: "Total Mechanical Energy", color: "#adc9e9" },
+      "29": { name: "Ideal Spring Forces", color: "#adc9e9" },
+      "30": { name: "Gravity as Conservative", color: "#adc9e9" },
+      "31": { name: "Potential Energies", color: "#adc9e9" },
+      "32": { name: "Collisions", color: "#adc9e9" },
+      "33": { name: "Elastic", color: "#adc9e9" },
+      "34": { name: "Linear Momentum", color: "#adc9e9" },
+      "35": { name: "Impulse", color: "#adc9e9" },
+      "36": { name: "Equilibrium Requirements", color: "#adc9e9" },
+      "37": { name: "Applications", color: "#adc9e9" },
+      "38": { name: "Satellite Orbits", color: "#adc9e9" },
+      "39": { name: "Kepler's Three Laws of Orbital Motion", color: "#adc9e9" },
+      "40": { name: "Universal Gravitation Law", color: "#adc9e9" },
+      "41": { name: "Gravitational Potential", color: "#adc9e9" },
+      "42": { name: "Scalar Product", color: "#adc9e9" },
+      "43": { name: "Vector Product", color: "#adc9e9" },
+      "44": { name: "Vector Identities", color: "#adc9e9" },
+      "45": { name: "Polar & Cartesian", color: "#adc9e9" },
+      "46": { name: "Cartesian Unit Vector Notation", color: "#adc9e9" },
+      "47": { name: "Mass Moment of Inertia", color: "#adc9e9" },
+      "48": { name: "Rotational Kinematics", color: "#adc9e9" },
+      "49": { name: "Displacement vs. Distance", color: "#adc9e9" },
+      "50": { name: "Frames of Reference", color: "#adc9e9" },
+      "51": { name: "Constant Acceleration Equations", color: "#adc9e9" },
+      "52": { name: "Average & Instantaneous Velocity", color: "#adc9e9" },
+      "53": { name: "Position", color: "#adc9e9" },
+      "54": { name: "Uniform Circular Motion", color: "#adc9e9" },
+      "55": { name: "Non-Uniform Circular Motion", color: "#adc9e9" },
+      "56": { name: "Projectile Motion", color: "#adc9e9" },
+      "94": { name: "Inelastic", color: "#adc9e9" },
+      "95": { name: "Completely Inelastic", color: "#adc9e9", tooltip: "GAP: In ES 204, plastic collisions refer to objects sticking together - called completely inelastic in PS 150.", stroke: "#ed66aa", strokeWidth: 4 },
+      
+      // Nodes Imediate Course 3
+      "57": { name: "Kinetics", color: "#e7ce81", tooltip: "NOTE: Uses Mass Moment of Inertia, not to be confused Area MoI or other kinds.", stroke: "#ed66aa", strokeWidth: 4 },
+      "58": { name: "Kinematics", color: "#e7ce81", tooltip: "GAP: The definition of an Inertial Frame of Reference.", stroke: "#ed66aa", strokeWidth: 4 },
+
+      // Nodes Secondary Course 3
+      "59": { name: "Angular Momentum", color: "#e9d785" },
+      "61": { name: "Principle of Work & Kinetic Energy", color: "#e9d785"},
+      "62": { name: "Absolute Motion", color: "#e9d785" },
+      "63": { name: "Relative Motion", color: "#e9d785", tooltip: "GAP: Dynamics often uses moving (non-inertial) coordinate systems.", stroke: "#ed66aa", strokeWidth: 4 },
+
+      // Nodes Tertiary and Beyond Course 3
+      "64": { name: "H₀ = r × (mv)   [Particle]", color: "#e9dead" },
+      "65": { name: "H₀ = Iω   [Rigid Body]", color: "#e9dead" },
+      "66": { name: "Rigid Body", color: "#e9dead" },
+      "67": { name: "Particle", color: "#e9dead" },
+      "68": { name: "Equation:\nW [non-conservative] + PE₁ + KE₁ = PE₂ + KE₂", color: "#e9dead", tooltip: "GAP: Energy conservation principles introduced in Physics are foundational for Dynamics.", stroke: "#ed66aa", strokeWidth: 4 },
+      "69": { name: "2 Degrees of Freedom",  color: "#e9dead" },
+      "70": { name: "1 Degree of Freedom",  color: "#e9dead" },
+      "71": { name: "Translating Reference Frame", color: "#e9dead" },
+      "72": { name: "Rotating Reference Frame", color: "#e9dead" },
+      "73": { name: "Planar Motion", color: "#e9dead" },
+      "74": { name: "Translation", color: "#e9dead" },
+      "75": { name: "Fixed Axis Rotation", color: "#e9dead" },
+      "76": { name: "Path (Normal & Tangential)", color: "#e9dead" },
+      "77": { name: "Polar (Radial & Transverse)", color: "#e9dead" },
+      "78": { name: "Cartesian", color: "#e9dead" },
+      "79": { name: "Rotational Motion", color: "#e9dead" },
+      "80": { name: "Straight-Line Motion", color: "#e9dead" },
+      "81": { name: "Translating Reference Frame:\nv_a = v_b + v_(a/b)\na_a = a_b + a_(a/b)", color: "#e9dead" },
+      "82": { name: "Rotating Reference Frame:\nv_a = v_b + v_(a_rel) + ω × r_(a/b)\na_a = a_b + a_rel − ω² r_(a/b) + α × r_a/b + 2ω × v_(a_rel)", color: "#e9dead" },
+      "83": { name: "Equations of Motion:\n∑Fₓ = m a_Gₓ   ∑Fᵧ = m a_Gᵧ   ∑M = I α\n \nKinematics Equation:\na_G = a_A + α × r_G/A − ω² r_G/A", color: "#e9dead" },
+      "84": { name: "Equations of Motion:\n∑Fₓ = m a_Gₓ   ∑Fᵧ = 0   ∑M = 0\n \nKinematics Equation:\na_Gₓ = dv/dt", color: "#e9dead"},
+      "85": { name: "Equations of Motion:\n∑Fₓ = m a_Gₓ   ∑Fᵧ = m a_Gᵧ   ∑M_O = I_O α\n \nKinematics Equation:\na_G = α × r_G/O − ω² r_G/O", color: "#e9dead"},
+      "86": { name: "Kinematics Equations:\nv = ds/dt\naₜ = dv/dt   aₙ = v²/ρ", color: "#e9dead" },
+      "87": { name: "Equations of Motion:\n∑Fₙ = m aₙ   ∑Fₜ = m aₜ\n \nKinematics Equations:\naₙ = v²⁄ρ   aₜ = dv⁄dt", color: "#e9dead" },
+      "88": { name: "Kinematics Equations:\nvᵣ = dr/dt   v_θ = rω\naᵣ = d²r/dt² − rω²   a_θ = rα + 2(dr/dt)ω", color: "#e9dead" },
+      "89": { name: "Equations of Motion:\n∑Fᵣ = m aᵣ   ∑F_θ = m a_θ\n \nKinematics Equations:\naᵣ = d²r/dt² − rω²   a_θ = rα + 2(dr/dt)ω", color: "#e9dead" },
+      "90": { name: "Kinematics Equations:\nvₓ = dx/dt   vᵧ = dy/dt\naₓ = dvₓ/dt   aᵧ = dvᵧ/dt", color: "#e9dead" },
+      "91": { name: "Equations of Motion:\n∑Fₓ = m aₓ   ∑Fᵧ = m aᵧ\n \nKinematics Equation:\na = dv/dt", color: "#e9dead" },
+      "92": { name: "Rotational Motion:\nAngle: θ\nAngular Velocity: ω(t), ω(θ)\nAngular Acceleration: α(t), α(θ), α(ω)", color: "#e9dead" },
+      "93": { name: "Straight-line Motion:\nDisplacement: s\nVelocity: v(t), v(s)\nAcceleration: a(t), a(s), a(v)", color: "#e9dead" },
+    };
+
+    const rawEdges = [
+      // Parent: PS 150, Physics 1
+      { from: "2", to: "4" },
+      { from: "2", to: "5" },
+      { from: "2", to: "6" },
+      { from: "2", to: "7" },
+      { from: "2", to: "8" },
+      { from: "2", to: "9" },
+      { from: "2", to: "10" },
+      { from: "2", to: "11" },
+      { from: "2", to: "12" },
+      { from: "2", to: "13" },
+      { from: "2", to: "14" },
+
+      // Parent: Newton's Laws
+      { from: "4", to: "15" },
+      { from: "4", to: "16" },
+      { from: "4", to: "17" },
+      { from: "4", to: "18" },
+      { from: "4", to: "19" },
+      { from: "4", to: "20" },
+      { from: "4", to: "21" },
+      { from: "4", to: "22" },
+
+      // Parent: Work & Kinetic Energy
+      { from: "5", to: "22" },
+      { from: "5", to: "23" },
+      { from: "5", to: "24" },
+      { from: "5", to: "25" },
+      { from: "5", to: "26" },
+      { from: "5", to: "27" },
+
+      { from: "5", to: "61" },
+
+      // Parent: Rotational Dynamics
+      { from: "6", to: "27" },
+
+      // Parent: Conservative Forces
+      { from: "7", to: "28" },
+      { from: "7", to: "29" },
+      { from: "7", to: "30" },
+      { from: "7", to: "31" },
+
+      // Parent: Impulse & Linear Momentum
+      { from: "8", to: "32" },
+      { from: "8", to: "33" },
+      { from: "8", to: "34" },
+      { from: "8", to: "35" },
+
+      // Parent: Equilibrium
+      { from: "9", to: "36" },
+      { from: "9", to: "37" },
+
+      // Parent: Gravitation
+      { from: "10", to: "38" },
+      { from: "10", to: "39" },
+      { from: "10", to: "40" },
+      { from: "10", to: "41" },
+      { from: "10", to: "59"},
+
+      // Parent: Units & Vectors
+      { from: "11", to: "42" },
+      { from: "11", to: "43" },
+      { from: "11", to: "44" },
+      { from: "11", to: "45" },
+      { from: "11", to: "46" },
+
+      // Parent: Rigid Body Pure Rotational Motion about a Fixed Axis
+      { from: "12", to: "47" },
+      { from: "12", to: "48" },
+      { from: "12", to: "79" },
+
+      // Parent: 1-D Kinematics
+      { from: "13", to: "49" },
+      { from: "13", to: "50" },
+      { from: "13", to: "51" },
+      { from: "13", to: "52" },
+      { from: "13", to: "53" },
+      { from: "13", to: "58" },
+
+      // Parent: 2-D & 3-D Kinematics
+      { from: "14", to: "52" },
+      { from: "14", to: "53" },
+      { from: "14", to: "54" },
+      { from: "14", to: "55" },
+      { from: "14", to: "56" },
+      { from: "14", to: "58" },
+
+      // Parent: Newton's 2nd Law
+      { from: "21", to: "57" },
+      { from: "21", to: "66" },
+      { from: "21", to: "67" },
+
+      // Parent: Collisions
+      { from: "32", to: "94" },
+
+      // Parent: Inelastic Collisions
+      { from: "94", to: "95" },
+
+      // Parent: ES 204, Dynamics
+      { from: "3", to: "57" },
+      { from: "3", to: "58" },
+
+      // Parent: Rotational Motion
+      { from: "48", to: "79" },
+
+      // Parent: Position
+      { from: "53", to: "58" },
+
+      // Parent: Kinetics
+      { from: "57", to: "59" },
+      { from: "57", to: "61" },
+
+      // Parent: Kinematics
+      { from: "58", to: "62" },
+      { from: "58", to: "63" },
+
+      // Parent: Angular Momentum
+      { from: "59", to: "64" },
+      { from: "59", to: "65" },
+
+      // Parent: Principal of Work & Kinetic Energy
+      { from: "61", to: "68" },
+
+      // Parent: Absolute Motion
+      { from: "62", to: "69" },
+      { from: "62", to: "70" },
+
+      // Parent: Relative Motion
+      { from: "63", to: "71" },
+      { from: "63", to: "72" },
+
+      // Parent: Rigid Body
+      { from: "66", to: "73" },
+      { from: "66", to: "74" },
+      { from: "66", to: "75" },
+
+      // Parent: Particle
+      { from: "67", to: "76" },
+      { from: "67", to: "77" },
+      { from: "67", to: "78" },
+
+      // Parent: 2 Degrees of Freedom
+      { from: "69", to: "76" },
+      { from: "69", to: "77" },
+      { from: "69", to: "78" },
+
+      // Parent: 1 Degree of Freedom
+      { from: "70", to: "79" },
+      { from: "70", to: "80" },
+
+      // Parent: Translating Reference Frame
+      { from: "71", to: "81" },
+
+      // Parent: Rotating Reference Frame
+      { from: "72", to: "82" },
+
+      // Parent: Planar Motion
+      { from: "73", to: "83" },
+
+      // Parent: Translation
+      { from: "74", to: "84" },
+
+      // Parent: Fixed-Axis Rotation
+      { from: "75", to: "85" },
+
+      // Parent: Path (Normal & Tangential)
+      { from: "76", to: "86" },
+      { from: "76", to: "87" },
+
+      // Parent: Polar (Radial & Transverse)
+      { from: "77", to: "88" },
+      { from: "77", to: "89" },
+
+      // Parent: Centripetal Forces
+      { from: "17", to: "89" },
+
+      // Parent: Cartesian
+      { from: "78", to: "90" },
+      { from: "78", to: "91" },
+
+      // Parent: Rotational Motion
+      { from: "79", to: "92" },
+
+      // Parent: Straight-Line Motion
+      { from: "80", to: "93" },
+    ];
+
+    const nodeMap = new Map(Object.entries(rawNodes).map(([id, props]) => [id, { id, ...props }]));
+
+    function drag(simulation) {
+      return d3.drag()
+        .on("start", event => {
+          if (!event.active) simulation.alphaTarget(0.3).restart();
+          event.subject.fx = event.subject.x;
+          event.subject.fy = event.subject.y;
+        })
+        .on("drag", event => {
+          event.subject.fx = event.x;
+          event.subject.fy = event.y;
+        })
+        .on("end", event => {
+          if (!event.active) simulation.alphaTarget(0);
+          event.subject.fx = null;
+          event.subject.fy = null;
+        });
+    }
+
+    const childMap = {};
+    rawEdges.forEach(({ from, to }) => {
+      if (!childMap[from]) childMap[from] = [];
+      childMap[from].push(to);
+    });
+
+    let activeNodes = [nodeMap.get("2"), nodeMap.get("3")];
+    let activeLinks = [];
+    let matchingNodes = [], currentMatchIndex = 0;
+    let currentlyHighlightedNodeId = null;
+
+    const svg = d3.select("body").append("svg");
+    const defs = svg.append("defs");
+    const g = svg.append("g");
+
+    const nodeSizeCache = {};
+
+    // Arrowhead Customization
+    const arrowMarker = defs.append("marker")
+      .attr("id", "arrowhead")
+      .attr("viewBox", "0 0 10 10")
+      .attr("refX", 9)                  // shifts arrowhead tip near the end
+      .attr("refY", 5)
+      .attr("markerWidth", 10)
+      .attr("markerHeight", 10)
+      .attr("orient", "auto")
+      .attr("markerUnits", "userSpaceOnUse") // fixes scaling issue
+      .append("path")
+      .attr("d", "M 0 0 L 10 5 L 0 10 Z")     // equilateral triangle
+      .attr("fill", "#aaa");
+
+    // Highlighted Arrowhead Customization
+    defs.append("marker")
+      .attr("id", "arrowhead-highlight")
+      .attr("viewBox", "0 0 10 10")
+      .attr("refX", 9)
+      .attr("refY", 5)
+      .attr("markerWidth", 10)
+      .attr("markerHeight", 10)
+      .attr("orient", "auto")
+      .attr("markerUnits", "userSpaceOnUse")
+      .append("path")
+      .attr("d", "M 0 0 L 10 5 L 0 10 Z")
+      .attr("fill", "#81e7df");
+
+    // Drop Shadow Filter Definition
+    const filter = defs.append("filter")
+      .attr("id", "dropShadow")
+      .attr("x", "-50%")
+      .attr("y", "-50%")
+      .attr("width", "200%")
+      .attr("height", "200%");
+
+    filter.append("feGaussianBlur")
+      .attr("in", "SourceAlpha")
+      .attr("stdDeviation", 1.5)
+      .attr("result", "blur");
+
+    filter.append("feOffset")
+      .attr("in", "blur")
+      .attr("dx", 1) // X Offset
+      .attr("dy", 1) // Y Offset
+      .attr("result", "offsetBlur");
+
+    filter.append("feComponentTransfer")
+      .append("feFuncA")
+      .attr("type", "linear")
+      .attr("slope", 0.3); // Lower = lighter Shadow
+
+    const feMerge = filter.append("feMerge");
+    feMerge.append("feMergeNode").attr("in", "offsetBlur");
+    feMerge.append("feMergeNode").attr("in", "SourceGraphic");
+
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    const zoom = d3.zoom().on("zoom", e => g.attr("transform", e.transform));
+    svg.call(zoom);
+
+    // Simulation Force Parameters
+    const simulation = d3.forceSimulation(activeNodes)
+      .force("link", d3.forceLink(activeLinks).id(d => d.id).distance(180))       //
+      .force("charge", d3.forceManyBody().strength(-400))                         // Repelling Force & Strength
+      .force("center", d3.forceCenter(width / 2, height / 2).strength(0.05))
+      .force("x", d3.forceX(width / 2).strength(0.025))                            // Centering Force along X-Axis & Strength
+      .force("y", d3.forceY(height / 2).strength(0.025))                           // Centering Force along Y-Axis & Strength
+      .force("collide", d3.forceCollide().radius(60).strength(0.9));            // Collision Radius & Strength
+
+    let linkGroup = g.append("g").selectAll("line").classed("link", true);
+    let nodeGroup = g.append("g").selectAll("g");
+
+    let simulationRestartTimeout;
+
+    function scheduleSimulationRestart(alphaValue = 0.3, delay = 50) {
+      clearTimeout(simulationRestartTimeout);
+      simulationRestartTimeout = setTimeout(() => {
+        simulation.alpha(alphaValue).restart();
+      }, delay);
+    }
+
+    function updateGraph() {
+      nodeGroup = nodeGroup.data(activeNodes, d => d.id);
+
+      const nodeEnter = nodeGroup.enter().append("g")
+        .attr("class", "node")
+        .on("click", (event, d) => expandNode(d.id))
+        .call(d3.drag()
+          .on("start", dragstarted)
+          .on("drag", dragged)
+          .on("end", dragended));
+
+      nodeEnter.each(function(d) {
+        const g = d3.select(this);
+        
+        const isExpandable = (childMap[d.id] || []).some(childId => !activeNodes.find(n => n.id === childId));
+
+        // Tooltip
+        g.append("title").text(d.tooltip || d.name || "");
+
+        if (d.shape === "circle") {
+          const lines = d.name.split("\n");
+          const textEl = g.append("text")
+            .attr("text-anchor", "middle")
+            .style("font-size", "12px");
+
+          lines.forEach((line, i) => {
+            textEl.append("tspan")
+              .attr("x", 0)
+              .attr("dy", i === 0 ? `-${(lines.length - 1) * 0.6}em` : "1.2em")
+              .text(line);
+          });
+
+          setTimeout(() => {
+            const bbox = textEl.node().getBBox();
+            const padding = 10;
+            const radius = Math.sqrt((bbox.width / 2) ** 2 + (bbox.height / 2) ** 2) + padding;
+
+            g.insert("circle", "text")
+              .attr("r", radius)
+              .attr("fill", d.color || "#ccc")
+              .attr("stroke", d.stroke || "#00000015")
+              .attr("stroke-width", d.strokeWidth || 4)
+              .attr("stroke-dasharray", isExpandable ? null : "4,2")
+              .attr("filter", "url(#dropShadow)");
+            
+              nodeSizeCache[d.id] = radius;
+          });
+        } else {
+          const lines = d.name.split("\n");
+          const textEl = g.append("text")
+            .attr("text-anchor", "middle")
+            .attr("dy", "-0.3em");
+
+          lines.forEach((line, i) => {
+            textEl.append("tspan")
+              .attr("x", 0)
+              .attr("dy", i === 0 ? `${-((lines.length - 1) * 0.6)}em` : "1.2em")
+              .text(line);
+          });
+
+          textEl.attr("transform", "translate(0, 4)");
+
+          // Timeout to make sure text is rendered before measuring
+          setTimeout(() => {
+            const tspans = textEl.selectAll("tspan").nodes();
+
+            const lineHeight = 14; // Adjust to match your font size + padding
+            const paddingX = 10;
+            const paddingY = 6;
+
+            const maxLineWidth = Math.max(...tspans.map(t => t.getComputedTextLength()));
+            const height = tspans.length * lineHeight;
+
+            const width = maxLineWidth;
+
+            g.insert("rect", "text")
+              .attr("x", -width / 2 - paddingX)
+              .attr("y", -height / 2 - paddingY)
+              .attr("width", width + 2 * paddingX)
+              .attr("height", height + 2 * paddingY)
+              .attr("rx", 6)
+              .attr("fill", d.color || "#ccc")
+              .attr("stroke", d.stroke || "#00000015")
+              .attr("stroke-width", d.strokeWidth || 4)
+              .attr("stroke-dasharray", isExpandable ? null : "4,2")
+              .attr("filter", "url(#dropShadow)");
+
+            nodeSizeCache[d.id] = {
+              width: width + 2 * paddingX,
+              height: height + 2 * paddingY
+            };
+          });
+          return;
+        }
+      });
+
+      nodeGroup = nodeEnter.merge(nodeGroup);
+
+      nodeGroup.on("contextmenu", function(event, d) {
+        event.preventDefault();
+
+        if (currentlyHighlightedNodeId === d.id) {
+          // Toggle off
+          g.selectAll(".highlighted-node").classed("highlighted-node", false);
+          g.selectAll(".highlighted-link")
+            .classed("highlighted-link", false)
+            .attr("stroke", "aaa")
+            .attr("marker-end", "url(#arrowhead)");
+          currentlyHighlightedNodeId = null;
+          return;
+        }
+
+        // Clear previous highlights
+        g.selectAll(".highlighted-node").classed("highlighted-node", false);
+        g.selectAll(".highlighted-link")
+          .classed("highlighted-link", false)
+          .attr("stroke", "aaa")
+          .attr("marker-end", "url(#arrowhead)");
+        ;
+
+        currentlyHighlightedNodeId = d.id;
+
+        const visited = new Set();
+
+        function highlightParents(nodeId) {
+          if (visited.has(nodeId)) return;
+          visited.add(nodeId);
+
+          activeLinks.forEach(link => {
+            if (link.target.id === nodeId) {
+              // Highlight source node
+              g.selectAll("g.node").filter(n => n.id === link.source.id)
+                .classed("highlighted-node", true);
+
+              // Highlight the link
+              g.selectAll("line.link")
+                .filter(l => l.source.id === link.source.id && l.target.id === link.target.id)
+                .classed("highlighted-link", true)
+                .attr("stroke", "#81e7df")
+                .attr("stroke-width", 4)
+                .attr("marker-end", "url(#arrowhead-highlight)");
+
+              // Recursive call
+              highlightParents(link.source.id);
+            }
+          });
+        }
+
+        highlightParents(d.id);
+      });
+
+      linkGroup = linkGroup.data(activeLinks, d => d.source.id + "-" + d.target.id);
+      linkGroup.exit().remove();
+      linkGroup = linkGroup.enter()
+        .append("line")
+        .attr("class", "link")
+        .attr("marker-end", "url(#arrowhead)")
+        .merge(linkGroup);
+
+      simulation.nodes(activeNodes);
+      simulation.force("link").links(activeLinks);
+      scheduleSimulationRestart(0.3);
+    }
+
+    function expandNode(nodeId) {
+      const children = childMap[nodeId] || [];
+
+      children.forEach(childId => {
+        const child = nodeMap.get(childId);
+        if (!activeNodes.find(n => n.id === childId)) {
+          activeNodes.push(child);
+        }
+        if (!activeLinks.find(l => l.source.id === nodeId && l.target.id === childId)) {
+          activeLinks.push({ source: nodeId, target: childId });
+        }
+      });
+
+      updateGraph();
+    };
+
+    function getEdgePoint(source, target) {
+      const dx = target.x - source.x;
+      const dy = target.y - source.y;
+
+      const cache = nodeSizeCache[target.id];
+      if (!cache) return { x: target.x, y: target.y }; // fallback
+
+      if (target.shape === "circle") {
+        const angle = Math.atan2(dy, dx);
+        const r = cache.r || 40;
+        return {
+          x: target.x - r * Math.cos(angle),
+          y: target.y - r * Math.sin(angle)
+        };
+      } else {
+        const { width, height } = cache;
+        const hw = width / 2;
+        const hh = height / 2;
+
+        const tx = target.x;
+        const ty = target.y;
+
+        // Normalize direction
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+        const scale = Math.min(hw / absDx, hh / absDy);
+
+        return {
+          x: tx - dx * scale,
+          y: ty - dy * scale
+        };
+      }
+    }
+
+    simulation.on("tick", () => {
+      linkGroup
+        .attr("x1", d => d.source.x)
+        .attr("y1", d => d.source.y)
+        .attr("x2", d => getEdgePoint(d.source, d.target).x)
+        .attr("y2", d => getEdgePoint(d.source, d.target).y)
+
+      nodeGroup
+        .attr("transform", d => `translate(${d.x},${d.y})`);
+    });
+
+    function dragstarted(event, d) {
+      if (!event.active) simulation.alphaTarget(0.3).restart();
+      d.fx = d.x; d.fy = d.y;
+    }
+    function dragged(event, d) {
+      d.fx = event.x; d.fy = event.y;
+    }
+    function dragended(event, d) {
+      if (!event.active) simulation.alphaTarget(0);
+      d.fx = null; d.fy = null;
+    }
+
+    function getNodeRadius(d) {
+      if (d.shape === "circle") {
+        return 40; // Radius for circular nodes
+      } else {
+        // Estimate diagonal "radius" of rectangle from its text bounding box
+        const text = d.name || "";
+        const lines = text.split("\n");
+        const lineHeight = 12;  // Match your font-size
+        const height = lines.length * lineHeight;
+        const width = Math.max(...lines.map(line => line.length)) * 6.5; // Rough width per char
+        const diagonal = Math.sqrt((width / 2) ** 2 + (height / 2) ** 2);
+        return diagonal + 8; // padding
+      }
+    }
+
+    function searchNode() {
+      const query = document.getElementById("searchBox").value.trim().toLowerCase();
+      const messageEl = document.getElementById("searchMessage");
+      const nextBtn = document.getElementById("nextButton");
+
+      messageEl.textContent = "";
+      matchingNodes = [];
+      currentMatchIndex = 0;
+      nextBtn.disabled = true;
+
+      g.selectAll(".highlighted-node").classed("highlighted-node", false);
+
+      if (!query) {
+        messageEl.textContent = "Please enter a topic name.";
+        return;
+      }
+
+      g.selectAll("g.node").each(function(d) {
+        if (d.name.toLowerCase().includes(query)) {
+          matchingNodes.push(d3.select(this));
+        }
+      });
+
+      if (matchingNodes.length === 0) {
+        messageEl.textContent = "No matching topics found.";
+        return;
+      }
+
+      highlightMatches();
+      centerOnMatch(0);
+      nextBtn.disabled = matchingNodes.length <= 1;
+      messageEl.textContent = `${matchingNodes.length} match${matchingNodes.length > 1 ? "es" : ""} found.`;
+    }
+
+    function highlightMatches() {
+      // Reset all links first
+      g.selectAll(".search-highlight-node").classed("search-highlight-node", false);
+
+      const highlightedIds = new Set();
+
+      matchingNodes.forEach(n => {
+        n.classed("search-highlight-node", true);
+        highlightedIds.add(n.datum().id);
+      });
+    };
+
+    function centerOnMatch(index) {
+      const node = matchingNodes[index];
+      if (!node) return;
+      const d = node.datum();
+      const transform = d3.zoomIdentity.translate(width / 2 - d.x, height / 2 - d.y).scale(1);
+      svg.transition().duration(750).call(zoom.transform, transform);
+    }
+
+    function nextMatch() {
+      if (matchingNodes.length === 0) return;
+      currentMatchIndex = (currentMatchIndex + 1) % matchingNodes.length;
+      centerOnMatch(currentMatchIndex);
+    }
+
+    updateGraph();
+  </script>
+</body>
+</html>
